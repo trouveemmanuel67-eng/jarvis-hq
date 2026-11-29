@@ -132,15 +132,37 @@ test('heures relatives, pourcentages et heure de Paris', () => {
 test('le bureau d’exemple a quatre étages et les alertes en tête', () => {
   const state = demoState(Date.parse('2026-11-29T12:00:00Z'));
   const view = viewModel(state);
-  assert.deepEqual(view.floors.map((floor) => floor.name), ['Air Glow', 'Famille', 'Perso', 'Ops']);
-  assert.deepEqual(view.alerts, ['POLA', 'Sol']);
+  assert.deepEqual(view.floors.map((floor) => `${floor.number} ${floor.name}`), [
+    '1 Famille', '2 Perso', '3 Air Glow', '4 Ops',
+  ]);
+  assert.deepEqual(view.floors.map((floor) => floor.bots.join(',')), [
+    'Famille,Riri', 'Prometheus,APEX', 'Aria,POLA,BOBY', 'JARVIS',
+  ]);
+  assert.deepEqual(view.alerts, ['POLA', 'Prometheus']);
   assert.equal(state.bots.Aria.status, 'working');
   assert.equal(state.bots.Aria.step, 'rédige un post');
   assert.equal(state.looks.Aria.shape, 'sphere');
   assert.equal(state.looks.Aria.accessory, 'glasses');
-  assert.equal(state.usage.total, 37);
+  assert.equal(state.usage.total, 30);
+  assert.equal(state.usage.bots.Aria, 4.1);
+  assert.equal(state.tasks.Aria.length, 2);
+  assert.equal(state.tasks.Aria[0].status, 'working');
   assert.equal(state.routines.JARVIS.length, 2);
   assert.equal(state.chat.POLA.startsWith('grokbot://'), true);
+});
+
+test('tâches : le dernier message par bot remplace la liste', () => {
+  const state = createState();
+  applyPayload(state, '{"tasks":{"bot":"Aria","items":[{"title":"Brouillon","status":"working"},{"title":"","status":"working"},{"title":"mauvais","status":"nope"}]}}', 1_000);
+  applyPayload(state, [
+    '{"tasks":{"bot":"Aria","items":[{"title":"Relecture","status":"queued"}]}}',
+    '{"tasks":{"bot":"POLA","items":[{"title":"Menu","status":"waiting_user"}]}}',
+  ].join('\n'), 2_000);
+  applyPayload(state, '{"tasks":{"bot":"Aria","items":[{"title":"Publication","status":"working"}]}}', 3_000);
+  assert.equal(state.tasks.Aria.length, 1);
+  assert.equal(state.tasks.Aria[0].title, 'Publication');
+  assert.equal(state.tasks.POLA[0].title, 'Menu');
+  assert.equal(state.tasks.POLA[0].status, 'waiting_user');
 });
 
 test('ordre des étages : prévus, puis les autres, puis sans équipe', () => {

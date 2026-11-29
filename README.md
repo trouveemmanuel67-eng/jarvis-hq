@@ -1,6 +1,6 @@
 # JARVIS HQ
 
-Bureau en direct des bots Grok d’Emmanuel. La page est statique : HTML, CSS et JavaScript, sans build. Elle affiche les statuts, les étages (une équipe par étage), les routines et la conso hebdomadaire.
+Bureau en direct des bots Grok d’Emmanuel. La page est statique : HTML, CSS et JavaScript, sans build. Three.js est chargé depuis un CDN. Le bureau est une pièce 3D, un étage à la fois.
 
 Aucun code de fil, aucun nom réel obligatoire, aucun secret n’est écrit dans ce dépôt. Le navigateur parle directement à ntfy.sh.
 
@@ -65,7 +65,7 @@ Le dernier message qui contient `roster` remplace la liste. Plusieurs lignes `ro
 {"groups":{"Aria":"Air Glow","POLA":"Famille"}}
 ```
 
-Une équipe = un étage. Les étages prévus s’affichent dans cet ordre quand ils existent : Air Glow, Famille, Perso, Ops. Les autres équipes suivent, par ordre alphabétique. Un bot sans équipe va à l’étage « Sans équipe ».
+Une équipe = un étage. Du rez-de-chaussée vers le haut : Famille, Perso, Air Glow, Ops, puis les autres équipes par ordre alphabétique. « Sans équipe » est tout en haut. Le numéro 1 est en bas.
 
 ### Chats
 
@@ -103,6 +103,16 @@ La couleur est un hexadécimal `#RGB` ou `#RRGGBB`. Une forme ou un accessoire i
 
 `total_used_pct` est la part utilisée de la limite hebdomadaire. `resets_at` est la remise à zéro. `bots` donne la part de chaque bot. La dernière valeur reçue pour chaque clé l’emporte.
 
+### Tâches
+
+```json
+{"tasks":{"bot":"Aria","items":[{"title":"rédige un post","status":"working"}]}}
+```
+
+`status` vaut `working` (en cours), `waiting_user` (attend Manu) ou `queued` (en file). Le dernier message pour un bot remplace toute sa liste. Au survol du personnage, ou au toucher sur mobile, une carte montre ces tâches. S’il n’y en a pas, la carte reprend l’étape du statut. Les routines du bot (nom, horaire, prochain passage) sont sur la même carte.
+
+Les bots connus ont un avatar low-poly dans `avatars.js` (Aria, POLA, BOBY, Prometheus, APEX, JARVIS, Riri, Famille). Le mode `#demo` garde les formes génériques du message `looks`. Un nom absent de ce fichier utilise aussi `looks`.
+
 ### Vérification
 
 ```json
@@ -119,6 +129,7 @@ Affiché comme « Vérification lancée ». Le message peut être ignoré sans e
 - `roster` : la dernière liste remplace la précédente.
 - `groups`, `chat`, `looks` et la conso : fusion par clé, sans effacer les clés absentes du dernier message.
 - Routines : remplacement par bot.
+- Tâches : remplacement par bot.
 
 ## Publier depuis un bot
 

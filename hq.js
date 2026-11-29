@@ -23,7 +23,8 @@ const STATUS_SET = new Set(Object.keys(STATUS));
 const SHAPE_SET = new Set(SHAPES);
 const ACCESSORY_SET = new Set(ACCESSORIES);
 const BAD_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
-const FLOOR_ORDER = ['Air Glow', 'Famille', 'Perso', 'Ops'];
+const FLOOR_ORDER = ['Famille', 'Perso', 'Air Glow', 'Ops'];
+const TASK_STATUSES = new Set(['working', 'waiting_user', 'queued']);
 const PALETTE = ['#E0C088', '#8EB7FF', '#8ED0AA', '#F0A297', '#C9A4E0', '#E7C36A', '#8FD0C6', '#E2A3B5'];
 
 const paris = new Intl.DateTimeFormat('fr-FR', {
@@ -49,6 +50,7 @@ export function createState() {
     chat: Object.create(null),
     looks: Object.create(null),
     routines: Object.create(null),
+    tasks: Object.create(null),
     usage: null,
     check: null,
   };
@@ -129,6 +131,8 @@ export function applyPayload(state, raw, timeMs) {
   const looks = Object.create(null);
   const routines = Object.create(null);
   let sawRoutines = false;
+  const taskMap = Object.create(null);
+  let sawTasks = false;
   const usage = { saw: false, total: null, resetsAt: null, bots: Object.create(null) };
   let check = null;
 
@@ -145,6 +149,7 @@ export function applyPayload(state, raw, timeMs) {
     mergeChat(chat, obj.chat);
     mergeLooks(looks, obj.looks);
     if (readRoutines(routines, obj.routines)) sawRoutines = true;
+    if (readTasks(taskMap, obj.tasks)) sawTasks = true;
     readUsage(usage, obj);
     const nextCheck = readCheck(obj, when);
     if (nextCheck) check = nextCheck;
@@ -167,6 +172,10 @@ export function applyPayload(state, raw, timeMs) {
   }
   if (sawRoutines) {
     for (const name of Object.keys(routines)) state.routines[name] = routines[name];
+  }
+  if (sawTasks) {
+    if (!state.tasks) state.tasks = Object.create(null);
+    for (const name of Object.keys(taskMap)) state.tasks[name] = taskMap[name];
   }
   if (usage.saw) {
     if (!state.usage) {
@@ -220,7 +229,8 @@ export function viewModel(state) {
   if (Array.isArray(state.roster)) {
     for (const name of state.roster) names.add(name);
   }
-  for (const source of [state.bots, state.groups, state.chat, state.looks, state.routines]) {
+  for (const source of [state.bots, state.groups, state.chat, state.looks, state.routines, state.tasks]) {
+    if (!source) continue;
     for (const name of Object.keys(source)) names.add(name);
   }
   if (state.usage) {
@@ -252,6 +262,7 @@ export function viewModel(state) {
   const floors = floorNames.map((name, index) => ({
     name,
     index: index + 1,
+    number: index + 1,
     bots: byFloor.get(name),
   }));
 
@@ -271,49 +282,46 @@ export function demoState(now = Date.now()) {
   const hour = 60 * minute;
 
   applyPayload(state, [
-    '{"roster":["Aria","Lumen","Nori","POLA","Mila"]}',
-    '{"roster":["Sol","Kei","JARVIS","Quill"]}',
+    '{"roster":["JARVIS","Aria","POLA","BOBY"]}',
+    '{"roster":["Prometheus","APEX","Famille","Riri"]}',
     'cette ligne est invalide et doit être ignorée',
   ].join('\n'), at(5 * hour));
 
   applyPayload(state, [
-    '{"groups":{"Aria":"Air Glow","Lumen":"Air Glow","Nori":"Air Glow"}}',
-    '{"groups":{"POLA":"Famille","Mila":"Famille"}}',
-    '{"groups":{"Sol":"Perso","Kei":"Perso"}}',
-    '{"groups":{"JARVIS":"Ops","Quill":"Ops"}}',
+    '{"groups":{"JARVIS":"Ops"}}',
+    '{"groups":{"Aria":"Air Glow","POLA":"Air Glow","BOBY":"Air Glow"}}',
+    '{"groups":{"Prometheus":"Perso","APEX":"Perso"}}',
+    '{"groups":{"Famille":"Famille","Riri":"Famille"}}',
   ].join('\n'), at(5 * hour));
 
   applyPayload(state, [
     '{"looks":{"Aria":{"shape":"sphere","color":"#E5484D","accessory":"glasses"}}}',
-    '{"looks":{"Lumen":{"shape":"flower","color":"#E7B15A","accessory":"bow"},"Nori":{"shape":"cloud","color":"#7DCEA0","accessory":"none"}}}',
-    '{"looks":{"POLA":{"shape":"rounded_square","color":"#E2B657","accessory":"antenna"},"Mila":{"shape":"drop","color":"#7EB6FF","accessory":"stem"}}}',
-    '{"looks":{"Sol":{"shape":"star4","color":"#E07A70","accessory":"none"},"Kei":{"shape":"pill","color":"#C9A48A","accessory":"glasses"}}}',
-    '{"looks":{"JARVIS":{"shape":"hexagon","color":"#8AB4F8","accessory":"antenna"},"Quill":{"shape":"clover","color":"#C9A4E0","accessory":"bow"}}}',
+    '{"looks":{"POLA":{"shape":"rounded_square","color":"#E2B657","accessory":"glasses"},"BOBY":{"shape":"pill","color":"#1B2D4F","accessory":"none"}}}',
+    '{"looks":{"Prometheus":{"shape":"cone","color":"#C4844A","accessory":"antenna"},"APEX":{"shape":"triangle","color":"#E6C88A","accessory":"none"}}}',
+    '{"looks":{"JARVIS":{"shape":"hexagon","color":"#8AB4F8","accessory":"antenna"},"Famille":{"shape":"trio","color":"#3E9A62","accessory":"none"},"Riri":{"shape":"star4","color":"#F3A6C8","accessory":"none"}}}',
   ].join('\n'), at(5 * hour));
 
   applyPayload(state, JSON.stringify({
     chat: {
       Aria: 'grokbot://app/v1/agent?id=demo-aria',
-      Lumen: 'grokbot://app/v1/agent?id=demo-lumen',
-      Nori: 'grokbot://app/v1/agent?id=demo-nori',
       POLA: 'grokbot://app/v1/agent?id=demo-pola',
-      Mila: 'grokbot://app/v1/agent?id=demo-mila',
-      Sol: 'grokbot://app/v1/agent?id=demo-sol',
-      Kei: 'grokbot://app/v1/agent?id=demo-kei',
+      BOBY: 'grokbot://app/v1/agent?id=demo-boby',
+      Prometheus: 'grokbot://app/v1/agent?id=demo-prometheus',
+      APEX: 'grokbot://app/v1/agent?id=demo-apex',
       JARVIS: 'grokbot://app/v1/agent?id=demo-jarvis',
-      Quill: 'grokbot://app/v1/agent?id=demo-quill',
+      Famille: 'grokbot://app/v1/agent?id=demo-famille',
+      Riri: 'grokbot://app/v1/agent?id=demo-riri',
     },
   }), at(5 * hour));
 
   const statuses = [
-    ['Nori', 'idle', 'veille les messages', 2 * hour],
-    ['Kei', 'idle', 'rien à signaler', 5 * hour],
-    ['Quill', 'idle', 'archive les notes', 3 * hour],
-    ['Lumen', 'done', 'a publié la story', 26 * minute],
-    ['Sol', 'error', 'échec de synchro agenda', hour],
+    ['APEX', 'idle', 'rien à signaler', 5 * hour],
+    ['Famille', 'idle', 'prépare le dimanche', 2 * hour],
+    ['Riri', 'done', 'a fini son dessin', 40 * minute],
+    ['BOBY', 'done', 'a publié la story', 26 * minute],
+    ['Prometheus', 'error', 'échec de synchro agenda', hour],
     ['POLA', 'waiting_user', 'attend la validation du menu', 12 * minute],
-    ['Mila', 'working', 'prépare la liste de courses', 8 * minute],
-    ['JARVIS', 'done', 'surveille le bureau', 4 * minute],
+    ['JARVIS', 'working', 'surveille le bureau', 4 * minute],
     ['Aria', 'working', 'rédige un post', 3 * minute],
   ];
   for (const [bot, status, step, age] of statuses) {
@@ -340,22 +348,38 @@ export function demoState(now = Date.now()) {
   }), at(3 * minute));
   applyPayload(state, JSON.stringify({
     routines: {
-      bot: 'Mila',
+      bot: 'Famille',
       items: [
-        { name: 'Courses', schedule: 'sam · 10:00', next_run: '2026-12-05T09:00:00.000Z' },
+        { name: 'Déjeuner du dimanche', schedule: 'dim. · 12:00', next_run: '2026-12-06T11:00:00.000Z' },
       ],
     },
   }), at(8 * minute));
 
   applyPayload(state, JSON.stringify({
+    tasks: {
+      bot: 'Aria',
+      items: [
+        { title: 'Rédige un post', status: 'working' },
+        { title: 'Relire le calendrier', status: 'queued' },
+      ],
+    },
+  }), at(3 * minute));
+  applyPayload(state, JSON.stringify({
+    tasks: { bot: 'POLA', items: [{ title: 'Validation du menu', status: 'waiting_user' }] },
+  }), at(12 * minute));
+  applyPayload(state, JSON.stringify({
+    tasks: { bot: 'JARVIS', items: [{ title: 'Surveille le bureau', status: 'working' }] },
+  }), at(4 * minute));
+
+  applyPayload(state, JSON.stringify({
     type: 'usage',
-    total_used_pct: 37,
-    resets_at: '2026-11-30T08:00:00.000Z',
-    bots: { Aria: 4.1, Lumen: 6.4, Nori: 1.2, POLA: 8 },
+    total_used_pct: 30,
+    resets_at: new Date(now + (3 * 24 + 14) * hour).toISOString(),
+    bots: { Aria: 4.1, POLA: 8, BOBY: 3.2, JARVIS: 9.8 },
   }), at(6 * minute));
   applyPayload(state, JSON.stringify({
     type: 'usage',
-    bots: { Mila: 3.5, Sol: 2, Kei: 0.4, JARVIS: 9.8, Quill: 1.6 },
+    bots: { Prometheus: 2, APEX: 0.6, Famille: 1.4, Riri: 0.9 },
   }), at(5 * minute));
 
   applyPayload(state, '{"check":{"bots":["Aria","POLA","JARVIS"]}}', at(2 * minute));
@@ -404,6 +428,21 @@ function mergeLooks(target, looks) {
     }
     target[key] = next;
   }
+}
+
+function readTasks(target, tasks) {
+  if (!tasks || typeof tasks !== 'object' || Array.isArray(tasks)) return false;
+  const name = safeKey(tasks.bot);
+  if (!name || !Array.isArray(tasks.items)) return false;
+  const items = [];
+  for (const item of tasks.items) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const title = typeof item.title === 'string' ? cleanText(item.title, 160) : '';
+    if (!title || !TASK_STATUSES.has(item.status)) continue;
+    items.push({ title, status: item.status });
+  }
+  target[name] = items;
+  return true;
 }
 
 function readRoutines(target, routines) {
