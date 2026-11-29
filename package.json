@@ -1,0 +1,8 @@
+{
+  "name": "jarvis-hq",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/hq.test.mjs"
+  }
+}
